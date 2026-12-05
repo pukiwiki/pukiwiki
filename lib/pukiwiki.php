@@ -43,6 +43,9 @@ if ($notify) {
 	require(LIB_DIR . 'mail.php'); // Mail notification
 }
 
+// Load plugins listed in $plugin_autoload
+do_plugin_autoload();
+
 /////////////////////////////////////////////////
 // Main
 if ($vars['page'] === FALSE) {

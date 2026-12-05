@@ -550,6 +550,12 @@ $page_uri_handler = null; // default
 // $page_uri_handler = new PukiWikiStandardPageURIHandler();
 
 /////////////////////////////////////////////////
+// Plugins loaded at startup (See BugTrack/2454)
+$plugin_autoload = array(
+	// 'myantispam',
+);
+
+/////////////////////////////////////////////////
 // User-Agent settings
 //
 // If you want to ignore embedded browsers for rich-content-wikisite,

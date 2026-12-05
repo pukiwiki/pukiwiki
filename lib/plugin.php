@@ -49,6 +49,17 @@ function exist_plugin($name)
 	}
 }
 
+// Check if plugin API 'autoload' exists
+function exist_plugin_autoload($name) {
+	if (function_exists('plugin_' . $name . '_autoload')) {
+		return TRUE;
+	}
+	if (exist_plugin($name)) {
+		return function_exists('plugin_' . $name . '_autoload');
+	}
+	return FALSE;
+}
+
 // Check if plugin API 'action' exists
 function exist_plugin_action($name) {
 	if (function_exists('plugin_' . $name . '_action')) {
@@ -94,6 +105,23 @@ function do_plugin_init($name)
 	}
 
 	return $done[$name];
+}
+
+// Call 'autoload' function for plugins in $plugin_autoload
+function do_plugin_autoload()
+{
+	global $plugin_autoload;
+
+	if (! isset($plugin_autoload) || ! is_array($plugin_autoload)) return;
+
+	foreach ($plugin_autoload as $name) {
+		if (! exist_plugin($name)) {
+			die_message('Autoload plugin not found: ' . htmlsc($name));
+		}
+		if (exist_plugin_autoload($name)) {
+			call_user_func('plugin_' . $name . '_autoload');
+		}
+	}
 }
 
 // Call API 'action' of the plugin
