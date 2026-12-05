@@ -67,6 +67,13 @@ if (isset($vars['cmd'])) {
 }
 if ($plugin != '') {
 	ensure_valid_auth_user();
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+		// Hook 'post_filter': return FALSE or a message (HTML) to reject
+		foreach (pkwk_run_hook('post_filter', $plugin) as $result) {
+			if ($result === FALSE) die_message('Rejected by post_filter: ' . htmlsc($plugin));
+			if (is_string($result)) die_message($result);
+		}
+	}
 	if (exist_plugin_action($plugin)) {
 		// Found and exec
 		$retvars = do_plugin_action($plugin);

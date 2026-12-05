@@ -217,3 +217,32 @@ function do_plugin_inline($name, $args, & $body)
 		return $retvar;
 	}
 }
+
+// Registered hooks ($hook_name => array of callbacks)
+function & pkwk_hooks()
+{
+	static $hooks = array();
+	return $hooks;
+}
+
+// Register a hook
+function pkwk_add_hook($hook_name, $callback)
+{
+	$hooks = & pkwk_hooks();
+	$hooks[$hook_name][] = $callback;
+}
+
+// Call callbacks of the hook and return their results
+function pkwk_run_hook($hook_name)
+{
+	$hooks = & pkwk_hooks();
+	$results = array();
+	if (! isset($hooks[$hook_name])) return $results;
+
+	$args = func_get_args();
+	array_shift($args);
+	foreach ($hooks[$hook_name] as $callback) {
+		$results[] = call_user_func_array($callback, $args);
+	}
+	return $results;
+}
