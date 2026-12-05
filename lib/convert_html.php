@@ -223,7 +223,8 @@ class Paragraph extends Element
 		if (substr($text, 0, 1) == '~')
 			$text = ' ' . substr($text, 1);
 
-		$this->insert(Factory_Inline($text));
+		$obj = & Factory_Inline($text);
+		$this->insert($obj);
 	}
 
 	function canContain(& $obj)
@@ -256,7 +257,8 @@ class Heading extends Element
 
 		$this->level = min(3, strspn($text, '*'));
 		list($text, $this->msg_top, $this->id) = $root->getAnchor($text, $this->level);
-		$this->insert(Factory_Inline($text));
+		$obj = & Factory_Inline($text);
+		$this->insert($obj);
 		$this->level++; // h2,h3,h4
 	}
 
@@ -324,9 +326,12 @@ class ListContainer extends Element
 		$this->level = min(3, strspn($text, $head));
 		$text = ltrim(substr($text, $this->level));
 
-		parent::insert(new ListElement($this->level, $tag2));
-		if ($text != '')
-			$this->last = & $this->last->insert(Factory_Inline($text));
+		$obj = new ListElement($this->level, $tag2);
+		parent::insert($obj);
+		if ($text != '') {
+			$obj = & Factory_Inline($text);
+			$this->last = & $this->last->insert($obj);
+		}
 	}
 
 	function canContain(& $obj)
@@ -434,9 +439,12 @@ class DList extends ListContainer
 	function __construct($out)
 	{
 		parent::__construct('dl', 'dt', ':', $out[0]);
-		$this->last = & Element::insert(new ListElement($this->level, 'dd'));
-		if ($out[1] != '')
-			$this->last = & $this->last->insert(Factory_Inline($out[1]));
+		$obj = new ListElement($this->level, 'dd');
+		$this->last = & Element::insert($obj);
+		if ($out[1] != '') {
+			$obj = & Factory_Inline($out[1]);
+			$this->last = & $this->last->insert($obj);
+		}
 	}
 }
 
@@ -462,10 +470,13 @@ class BQuote extends Element
 			$level       = $this->level;
 			$this->level = 0;
 			$this->last  = & $this->end($root, $level);
-			if ($text != '')
-				$this->last = & $this->last->insert(Factory_Inline($text));
+			if ($text != '') {
+				$obj = & Factory_Inline($text);
+				$this->last = & $this->last->insert($obj);
+			}
 		} else {
-			$this->insert(Factory_Inline($text));
+			$obj = & Factory_Inline($text);
+			$this->insert($obj);
 		}
 	}
 
@@ -477,8 +488,10 @@ class BQuote extends Element
 	function & insert(& $obj)
 	{
 		// BugTrack/521, BugTrack/545
-		if (is_a($obj, 'inline'))
-			return parent::insert($obj->toPara(' class="quotation"'));
+		if (is_a($obj, 'inline')) {
+			$obj = & $obj->toPara(' class="quotation"');
+			return parent::insert($obj);
+		}
 
 		if (is_a($obj, 'BQuote') && $obj->level == $this->level && count($obj->elements)) {
 			$obj = & $obj->elements[0];
@@ -908,7 +921,9 @@ class Body extends Element
 
 			if (preg_match('/^(LEFT|CENTER|RIGHT):(.*)$/', $line, $matches)) {
 				// <div style="text-align:...">
-				$this->last = & $this->last->add(new Align(strtolower($matches[1])));
+				$obj = new Align(strtolower($matches[1]));
+				$this->last = & $this->last->add($obj);
+				unset($obj);
 				if ($matches[2] == '') continue;
 				$line = $matches[2];
 			}
@@ -923,7 +938,9 @@ class Body extends Element
 
 			// Horizontal Rule
 			if (substr($line, 0, 4) == '----') {
-				$this->insert(new HRule($this, $line));
+				$obj = new HRule($this, $line);
+				$this->insert($obj);
+				unset($obj);
 				continue;
 			}
 
@@ -948,13 +965,17 @@ class Body extends Element
 
 			// Heading
 			if ($head == '*') {
-				$this->insert(new Heading($this, $line));
+				$obj = new Heading($this, $line);
+				$this->insert($obj);
+				unset($obj);
 				continue;
 			}
 
 			// Pre
 			if ($head == ' ' || $head == "\t") {
-				$this->last = & $this->last->add(new Pre($this, $line));
+				$obj = new Pre($this, $line);
+				$this->last = & $this->last->add($obj);
+				unset($obj);
 				continue;
 			}
 
@@ -965,19 +986,25 @@ class Body extends Element
 			// Other Character
 			if (isset($this->classes[$head])) {
 				$classname  = $this->classes[$head];
-				$this->last = & $this->last->add(new $classname($this, $line));
+				$obj = new $classname($this, $line);
+				$this->last = & $this->last->add($obj);
+				unset($obj);
 				continue;
 			}
 
 			// Other Character
 			if (isset($this->factories[$head])) {
 				$factoryname = 'Factory_' . $this->factories[$head];
-				$this->last  = & $this->last->add($factoryname($this, $line));
+				$obj = & $factoryname($this, $line);
+				$this->last = & $this->last->add($obj);
+				unset($obj);
 				continue;
 			}
 
 			// Default
-			$this->last = & $this->last->add(Factory_Inline($line));
+			$obj = & Factory_Inline($line);
+			$this->last = & $this->last->add($obj);
+			unset($obj);
 		}
 	}
 
@@ -1000,7 +1027,8 @@ class Body extends Element
 		}
 		$text = trim($text);
 		// Add 'page contents' link to its heading
-		$this->contents_last = & $this->contents_last->add(new Contents_UList($text, $level, $id));
+		$obj = new Contents_UList($text, $level, $id);
+		$this->contents_last = & $this->contents_last->add($obj);
 		// Add heding
 		return array($text . $anchor, $this->count > 1 ? "\n" . $top : '', $autoid);
 	}
@@ -1047,7 +1075,8 @@ class Contents_UList extends ListContainer
 		make_heading($text);
 		$text = "\n" . '<a href="#' . $id . '">' . $text . '</a>' . "\n";
 		parent::__construct('ul', 'li', '-', str_repeat('-', $level));
-		$this->insert(Factory_Inline($text));
+		$obj = & Factory_Inline($text);
+		$this->insert($obj);
 	}
 
 	function setParent(& $parent)
