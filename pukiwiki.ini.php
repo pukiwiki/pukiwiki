@@ -555,6 +555,9 @@ $plugin_autoload = array(
 	// 'myantispam',
 );
 
+// NOTE: Remove cache/autoload.dat after adding plugin_xxx_autoload() to an existing plugin
+// $plugin_autoload = TRUE; // All plugins having plugin_xxx_autoload()
+
 /////////////////////////////////////////////////
 // User-Agent settings
 //

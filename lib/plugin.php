@@ -10,6 +10,9 @@
 
 define('PKWK_PLUGIN_CALL_TIME_LIMIT', 768);
 
+// Cache of plugins having 'autoload' function ($plugin_autoload = TRUE)
+define('PKWK_PLUGIN_AUTOLOAD_CACHE', 'autoload.dat');
+
 // Set global variables for plugins
 function set_plugin_messages($messages)
 {
@@ -112,9 +115,16 @@ function do_plugin_autoload()
 {
 	global $plugin_autoload;
 
-	if (! isset($plugin_autoload) || ! is_array($plugin_autoload)) return;
+	if (! isset($plugin_autoload)) return;
+	if ($plugin_autoload === TRUE) {
+		$names = get_plugin_autoload_list();
+	} else if (is_array($plugin_autoload)) {
+		$names = $plugin_autoload;
+	} else {
+		return;
+	}
 
-	foreach ($plugin_autoload as $name) {
+	foreach ($names as $name) {
 		if (! exist_plugin($name)) {
 			die_message('Autoload plugin not found: ' . htmlsc($name));
 		}
@@ -216,6 +226,64 @@ function do_plugin_inline($name, $args, & $body)
 	} else {
 		return $retvar;
 	}
+}
+
+// Get names of plugins in the cache of 'autoload' plugins
+// NOTE: Returning FALSE means "The cache is outdated"
+function get_plugin_autoload_cache()
+{
+	$autoloadfile = CACHE_DIR . PKWK_PLUGIN_AUTOLOAD_CACHE;
+	if (! file_exists($autoloadfile) ||
+	    filemtime($autoloadfile) < filemtime(PLUGIN_DIR)) return FALSE;
+
+	$lines = file($autoloadfile);
+	if (!$lines) return array();
+	$names = array();
+	foreach ($lines as $line) {
+		list ($time, $name) = explode("\t", rtrim($line));
+		$file = PLUGIN_DIR . $name . '.inc.php';
+		if (! file_exists($file) || filemtime($file) != $time) return FALSE;
+		$names[] = $name;
+	}
+	return $names;
+}
+
+// Get names of plugins having 'autoload' function (cached in CACHE_DIR)
+// NOTE: Remove CACHE_DIR/autoload.dat after adding 'autoload' function to an existing plugin
+function get_plugin_autoload_list()
+{
+	$names = get_plugin_autoload_cache();
+	if ($names !== FALSE) return $names;
+
+	// Scan plugin files as text (without loading them)
+	$names = array();
+	$dp = @opendir(PLUGIN_DIR) or die_message('PLUGIN_DIR/ is not found or not readable.');
+	while (($file = readdir($dp)) !== FALSE) {
+		if (preg_match('/^(\w{1,64})\.inc\.php$/', $file, $matches)) {
+			$source = file_get_contents(PLUGIN_DIR . $file);
+			if (preg_match('/^\s*function\s+plugin_' . $matches[1] . '_autoload\s*\(/mi', $source)) {
+				$names[] = $matches[1];
+			}
+		}
+	}
+	closedir($dp);
+	sort($names);
+
+	// Re-create PKWK_PLUGIN_AUTOLOAD_CACHE
+	$autoloadfile = CACHE_DIR . PKWK_PLUGIN_AUTOLOAD_CACHE;
+	pkwk_touch_file($autoloadfile);
+	$fp = fopen($autoloadfile, 'r+') or
+		die_message('Cannot open ' . 'CACHE_DIR/' . PKWK_PLUGIN_AUTOLOAD_CACHE);
+	set_file_buffer($fp, 0);
+	flock($fp, LOCK_EX);
+	ftruncate($fp, 0);
+	rewind($fp);
+	foreach ($names as $name)
+		fputs($fp, filemtime(PLUGIN_DIR . $name . '.inc.php') . "\t" . $name . "\n");
+	flock($fp, LOCK_UN);
+	fclose($fp);
+
+	return $names;
 }
 
 // Registered hooks ($hook_name => array of callbacks)
